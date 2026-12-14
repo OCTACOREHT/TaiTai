@@ -1,7 +1,9 @@
 "use client";
 
+import DishPhoto from "@/components/common/DishPhoto";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase-client";
@@ -12,20 +14,14 @@ import {
   Clock,
   Utensils,
   Heart,
-  Flame,
-  Award,
-  Beef,
-  Soup,
-  CakeSlice,
-  GlassWater,
   CalendarDays,
   Plus,
 } from "lucide-react";
 import { RestaurantStructuredData, BreadcrumbStructuredData } from "@/components/seo/StructuredData";
 
 const categories = [
-  { name: "Healthy", label: "Healthy", icon: Flame, color: "bg-green-50", text: "text-green-600" },
-  { name: "Fast food", label: "Fast food", icon: Beef, color: "bg-red-50", text: "text-red-600" },
+  { name: "Healthy", image: "/images/categories/healthy.png", tint: "from-[#eff9e6]" },
+  { name: "Fast food", image: "/images/categories/fast-food.png", tint: "from-[#fff0db]" },
 ];
 
 type ClientReview = {
@@ -210,36 +206,33 @@ export default function ClientHomePage() {
       {/* Structured Data pour SEO */}
       <RestaurantStructuredData data={restaurantSchema} />
       <BreadcrumbStructuredData items={breadcrumbItems} />
-      <section className="relative overflow-hidden rounded-3xl bg-[#101828] p-6 text-white shadow-2xl sm:p-8 md:px-12 md:py-16">
+      <section className="relative overflow-hidden rounded-3xl bg-[#101828] px-4 py-6 text-white shadow-2xl sm:p-8 md:px-12 md:py-16">
         <div className="absolute right-0 top-0 h-full w-full opacity-20">
           <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1200')] bg-cover bg-center" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#101828] via-[#101828]/80 to-transparent" />
         </div>
 
-        <div className="relative z-10 max-w-2xl space-y-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm font-semibold text-[#F4A640] backdrop-blur-md">            
-            <span>Referans bon gou nan Pòtoprens</span>
-          </div>
+        <div className="relative z-10 max-w-2xl space-y-5 sm:space-y-8">
           <h1 className="text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl md:text-6xl">
             Nanm kizin <span className="text-[#F4A640]">Kreyòl</span> la.
           </h1>
-          <p className="text-lg font-light leading-relaxed text-gray-300">
-            Dekouvri plat espesyal nou yo, prepare ak pasyon epi ak engredyan fre lakay.
+          <p className="text-base sm:text-lg font-light leading-relaxed text-gray-300">
+            Dekouvri plat espesyal nou yo, prepare ak pasyon epi ak engredyan lakay.
             Nou pote bon gou rive jwenn ou rapid.
           </p>
-          <div className="flex flex-wrap gap-5">
+          <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:max-w-lg sm:grid-cols-2 sm:gap-5">
             <Link
               href="/menu"
-              className="flex w-full items-center justify-center gap-3 rounded-2xl bg-[#F4A640] px-6 py-4 font-bold text-white shadow-lg shadow-[#F4A640]/20 transition hover:bg-[#db8923] active:scale-95 sm:w-auto sm:px-10 sm:py-5"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-center font-bold text-white shadow-sm transition active:scale-95 sm:min-h-16 sm:gap-3 border-transparent bg-[#F4A640] hover:bg-[#db8923]"
             >
               Kòmande kounye a
               <ArrowRight size={22} />
             </Link>
             <Link
               href="/suivi"
-              className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/5 px-10 py-5 font-bold text-white backdrop-blur-md transition hover:bg-white/10 active:scale-95"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-center font-bold text-white shadow-sm transition active:scale-95 sm:min-h-16 sm:gap-3 border-[#495365] bg-[#293448] hover:bg-[#354258]"
             >
-              Swiv kòmann mwen
+              Swiv komand mwen
             </Link>
           </div>
         </div>
@@ -258,25 +251,28 @@ export default function ClientHomePage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:gap-6 md:mx-0 md:grid-cols-2 md:justify-center">
-          {categories.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <Link
-                key={cat.name}
-                href={`/menu?cat=${cat.name}`}
-                className="group relative overflow-hidden rounded-3xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#F4A640]/30 hover:shadow-xl sm:p-8"
-              >
-                <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full ${cat.color}`} />
-                <div className={`relative flex h-20 w-20 items-center justify-center rounded-2xl shadow-sm transition-transform group-hover:scale-110 sm:h-24 sm:w-24 ${cat.color}`}>
-                  <Icon className={`h-10 w-10 sm:h-12 sm:w-12 ${cat.text}`} strokeWidth={1.7} />
-                </div>
-                <div className="relative mt-6">
-                  <span className="block text-lg font-black text-[#101828] sm:text-xl">{cat.label}</span>
-                  <span className="mt-1 block text-xs font-bold text-[#98A2B3] sm:text-sm">Gade plat yo</span>
-                </div>
-              </Link>
-            );
-          })}
+          {categories.map((cat) => (
+            <Link
+              key={cat.name}
+              href={`/menu?cat=${encodeURIComponent(cat.name)}`}
+              className={`group flex min-w-0 flex-col items-center justify-between gap-2 rounded-3xl border border-gray-100 bg-gradient-to-b ${cat.tint} to-white p-3 text-center shadow-sm transition-shadow hover:shadow-md sm:p-5 md:flex-row-reverse md:bg-gradient-to-l md:px-6 md:text-left lg:px-8`}
+            >
+              <Image
+                src={cat.image}
+                alt=""
+                width={160}
+                height={160}
+                sizes="(min-width: 1024px) 160px, (min-width: 640px) 128px, 112px"
+                className="aspect-square w-28 max-w-full object-contain drop-shadow-md motion-safe:transition-transform motion-safe:group-hover:scale-105 sm:w-32 lg:w-40"
+              />
+              <span>
+                <span className="block text-lg font-black text-[#101828] sm:text-xl lg:text-2xl">{cat.name}</span>
+                <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#586579] sm:text-sm">
+                  Gade plat yo <ArrowRight size={14} aria-hidden />
+                </span>
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -288,62 +284,40 @@ export default function ClientHomePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
           {(homeDishes.length > 0 ? homeDishes : []).map((dish) => {
             const outOfStock = (dish.stock_quantity ?? 0) <= 0;
 
             return (
               <div
                 key={dish.id}
-                className={`group flex flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white transition-all duration-300 ${
+                className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-100 bg-white transition-all duration-300 ${
                   outOfStock ? "opacity-60 grayscale" : "hover:border-transparent hover:shadow-xl"
                 }`}
               >
-                <div className="relative h-56 w-full overflow-hidden md:h-64">
-                  <img
-                    src={dish.image_url || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600"}
-                    alt={dish.nom}
-                    className={`h-full w-full object-cover transition-transform duration-700 ${
-                      outOfStock ? "" : "group-hover:scale-110"
-                    }`}
-                  />
-                  {dish.best_seller && (
-                    <div className="absolute left-4 top-4 flex items-center gap-2 rounded-xl bg-[#F4A640] px-3 py-1.5 text-[10px] font-bold text-white">
-                      <Flame size={13} fill="currentColor" />
-                      PI VANN
-                    </div>
-                  )}
-                  {outOfStock && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/45">
-                      <span className="rounded-2xl bg-white px-5 py-3 text-sm font-black uppercase tracking-widest text-[#101828] shadow-xl">
-                        Pa disponib
-                      </span>
-                    </div>
-                  )}
-                  <div className="absolute bottom-4 right-4 rounded-xl bg-white/90 backdrop-blur-md px-4 py-2 text-base font-black text-[#101828] border border-white/20">
-                    {dish.prix} HTG
-                  </div>
-                </div>
-                <div className="flex flex-1 flex-col space-y-4 p-5 md:p-6">
+                <DishPhoto
+                  src={dish.image_url}
+                  name={dish.nom}
+                  category={dish.categorie}
+                  price={dish.prix}
+                  bestSeller={dish.best_seller}
+                  outOfStock={outOfStock}
+                />
+                <div className="flex flex-1 flex-col space-y-2 px-2.5 pt-1 pb-3 sm:space-y-3 sm:px-4 sm:pb-4">
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="break-words text-lg font-bold leading-tight text-[#101828]">{dish.nom}</h3>
-                      <span className="shrink-0 rounded-full border border-gray-100 bg-gray-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#98A2B3]">
-                        {dish.categorie}
-                      </span>
-                    </div>
+                    <h3 className="[overflow-wrap:anywhere] text-sm sm:text-lg font-bold leading-tight text-[#101828]">{dish.nom}</h3>
                     <p className="line-clamp-2 text-xs leading-relaxed font-medium text-[#667085]">{dish.description || ""}</p>
                   </div>
-                  <div className="mt-auto flex items-center justify-between pt-2">
-                    <div className="flex items-center gap-3 text-xs font-bold text-[#667085]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <div className="rounded-lg bg-gray-50 p-1.5 text-[#98A2B3]">
+                  <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1 text-[10px] sm:gap-2 sm:text-xs font-bold text-[#667085]">
+                      <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere] sm:gamax-sm:p-0 sm:p-1.5">
+                        <div className="rounded-lg bg-gray-50 max-sm:p-0 sm:p-1.5 text-[#98A2B3]">
                           <Clock size={15} />
                         </div>
                         {dish.temps_prep} min
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <div className="rounded-lg bg-gray-50 p-1.5 text-[#F4A640]">
+                      <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere] sm:gamax-sm:p-0 sm:p-1.5">
+                        <div className="rounded-lg bg-gray-50 max-sm:p-0 sm:p-1.5 text-[#F4A640]">
                           <CalendarDays size={15} />
                         </div>
                         {dish.jour || "Tout jou"}
@@ -353,8 +327,8 @@ export default function ClientHomePage() {
                       type="button"
                       onClick={() => handleAddDish(dish)}
                       disabled={outOfStock}
-                      title={outOfStock ? "Plat la pa disponib" : "Ajoute nan panyen"}
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-lg transition-all duration-300 active:scale-90 ${
+                      title={outOfStock ? "Plat la pa disponib" : "Ajoute nan panye"}
+                      className={`flex size-10 shrink-0 sm:size-12 items-center justify-center rounded-xl text-white shadow-lg transition-all duration-300 active:scale-90 ${
                         outOfStock
                           ? "cursor-not-allowed bg-gray-300 shadow-none"
                           : "bg-[#F4A640] shadow-[#F4A640]/20 hover:rotate-90 hover:bg-[#101828]"

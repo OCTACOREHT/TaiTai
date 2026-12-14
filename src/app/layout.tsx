@@ -1,3 +1,4 @@
+import type { Metadata, Viewport } from 'next';
 import { Outfit } from 'next/font/google';
 import './globals.css';
 import "flatpickr/dist/flatpickr.css";
@@ -5,13 +6,18 @@ import { AuthProvider } from '@/context/AuthContext';
 import { SidebarProvider } from '@/context/SidebarContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { CmsProvider } from '@/context/CmsContext';
+import PwaRegister from '@/components/pwa/PwaRegister';
 
 
 const outfit = Outfit({
   subsets: ["latin"],
 });
 
-export const metadata = {
+export const viewport: Viewport = {
+  themeColor: "#f97316",
+};
+
+export const metadata: Metadata = {
   title: {
     default: "TaïTaï - Fast Food Créole | Livraison à Port-au-Prince",
     template: "%s | TaïTaï Fast Food"
@@ -30,10 +36,21 @@ export const metadata = {
   alternates: {
     canonical: "/",
   },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "TaïTaï",
+  },
   icons: {
-    icon: "/images/logo/tailogo.png",
-    shortcut: "/images/logo/tailogo.png",
-    apple: "/images/logo/tailogo.png",
+    icon: [
+      { url: "/icons/pwa-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/icons/pwa-192x192.png",
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     type: "website",
@@ -78,6 +95,7 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body className={`${outfit.className} dark:bg-gray-900`}>
+        <PwaRegister />
         <ThemeProvider>
           <CmsProvider>
           <AuthProvider>

@@ -1,11 +1,12 @@
 "use client";
 
+import DishPhoto from "@/components/common/DishPhoto";
 import React, { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase-client";
 import { MenuItem, Supplement } from "@/types/restaurant";
 import { useCart } from "@/context/CartContext";
-import { Plus, ShoppingBasket, Search, Clock, Flame, CalendarDays, X, Check } from "lucide-react";
+import { Plus, ShoppingBasket, Search, Clock, CalendarDays, X, Check } from "lucide-react";
 
 type Promotion = {
   id: string;
@@ -252,7 +253,7 @@ function MenuContent() {
           <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#F4A640] border-t-transparent"></div>
         </div>
       ) : filteredItems.length > 0 ? (
-        <div className="grid auto-rows-fr gap-6 pb-10 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 pb-10">
           {filteredItems.map((item) => {
             const outOfStock = (item.stock_quantity ?? 0) <= 0;
             const promotion = itemPromotions[item.id];
@@ -260,58 +261,32 @@ function MenuContent() {
             const finalPrice = item.prix - discount;
 
             return (
-            <div key={item.id} className={`group flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white transition-all duration-300 ${outOfStock ? "opacity-60 grayscale" : "hover:shadow-xl hover:border-transparent"}`}>
-              <div className="relative h-56 md:h-64 w-full overflow-hidden">
-                <img 
-                  src={item.image_url || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400"} 
-                  alt={item.nom}
-                  className={`h-full w-full object-cover transition-transform duration-700 ${outOfStock ? "" : "group-hover:scale-110"}`}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400";
-                  }}
-                />
-                {item.best_seller && (
-                  <div className="absolute left-4 top-4 md:left-6 md:top-6 flex items-center gap-2 rounded-xl bg-[#F4A640] px-3 py-1.5 md:px-4 md:py-2 text-[10px] md:text-xs font-bold text-white shadow-lg">
-                    <Flame size={14} fill="currentColor" />
-                    PI VANN
-                  </div>
-                )}
-                {outOfStock && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/45">
-                    <span className="rounded-2xl bg-white px-5 py-3 text-sm font-black uppercase tracking-widest text-[#101828] shadow-xl">
-                      Pa disponib
-                    </span>
-                  </div>
-                )}
-                {promotion && !outOfStock && (
-                  <div className="absolute left-4 bottom-4 rounded-xl bg-red-600 px-3 py-2 text-xs font-black uppercase tracking-wider text-white shadow-lg">
-                    Promo -{promotion.discount_type === "percent" ? `${promotion.discount_value}%` : `${promotion.discount_value} HTG`}
-                  </div>
-                )}
-                <div className="absolute right-4 bottom-4 md:right-6 md:bottom-6 rounded-xl md:rounded-2xl bg-white/90 backdrop-blur-md px-4 py-2 md:px-5 md:py-2.5 text-base md:text-lg font-black text-[#101828] shadow-lg border border-white/20">
-                  {finalPrice} HTG
-                </div>
-              </div>
-              
-              <div className="flex flex-1 flex-col space-y-4 p-5 sm:p-6 md:space-y-6 md:p-8">
+            <div key={item.id} className={`group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-100 bg-white transition-all duration-300 ${outOfStock ? "opacity-60 grayscale" : "hover:shadow-xl hover:border-transparent"}`}>
+              <DishPhoto
+                src={item.image_url}
+                name={item.nom}
+                category={categoryLabels[item.categorie] || item.categorie}
+                price={finalPrice}
+                bestSeller={item.best_seller}
+                outOfStock={outOfStock}
+                promo={promotion ? `Promo -${promotion.discount_value}${promotion.discount_type === "percent" ? "%" : " HTG"}` : undefined}
+              />
+              <div className="flex flex-1 flex-col space-y-2 px-2.5 pt-1 pb-3 sm:space-y-3 sm:px-4 sm:pb-4">
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="break-words text-xl font-bold leading-tight text-[#101828] md:text-2xl">{item.nom}</h3>
-                    <span className="shrink-0 text-[10px] font-black text-[#98A2B3] uppercase tracking-widest bg-gray-50 px-2.5 py-1 rounded-full border border-gray-100">{categoryLabels[item.categorie] || item.categorie}</span>
-                  </div>
+                  <h3 className="[overflow-wrap:anywhere] text-sm sm:text-lg font-bold leading-tight text-[#101828]">{item.nom}</h3>
                   <p className="text-[#667085] line-clamp-2 text-xs md:text-sm leading-relaxed font-medium">{item.description || ""}</p>
                 </div>
                 
-                <div className="mt-auto flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-3 text-xs font-bold text-[#667085]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <div className="p-1.5 rounded-lg bg-gray-50 text-[#98A2B3]">
+                <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1 text-[10px] sm:gap-2 sm:text-xs font-bold text-[#667085]">
+                    <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere] sm:gamax-sm:p-0 sm:p-1.5">
+                      <div className="max-sm:p-0 sm:p-1.5 rounded-lg bg-gray-50 text-[#98A2B3]">
                         <Clock size={16} />
                       </div>
                       {item.temps_prep} min
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <div className="p-1.5 rounded-lg bg-gray-50 text-[#F4A640]">
+                    <span className="inline-flex min-w-0 items-center gap-1 [overflow-wrap:anywhere] sm:gamax-sm:p-0 sm:p-1.5">
+                      <div className="max-sm:p-0 sm:p-1.5 rounded-lg bg-gray-50 text-[#F4A640]">
                         <CalendarDays size={16} />
                       </div>
                       {item.jour || "Tout jou"}
@@ -320,12 +295,12 @@ function MenuContent() {
                   <button 
                     onClick={() => handleAddToCart(item)}
                     disabled={outOfStock}
-                    className={`flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-xl md:rounded-2xl text-white transition-all duration-300 shadow-lg active:scale-90 ${
+                    className={`flex size-10 shrink-0 sm:size-12 md:h-14 md:w-14 items-center justify-center rounded-xl md:rounded-2xl text-white transition-all duration-300 shadow-lg active:scale-90 ${
                       outOfStock
                         ? "cursor-not-allowed bg-gray-300 shadow-none"
                         : "bg-[#F4A640] hover:bg-[#101828] hover:rotate-90 shadow-[#F4A640]/20"
                     }`}
-                    title={outOfStock ? "Plat la pa disponib" : "Ajoute nan panyen"}
+                    title={outOfStock ? "Plat la pa disponib" : "Ajoute nan panye"}
                   >
                     <Plus size={24} strokeWidth={3} />
                   </button>

@@ -78,7 +78,7 @@ export default function ConfirmationPage() {
             className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-500 px-8 py-4 font-black text-white shadow-lg shadow-brand-500/20 transition hover:bg-[#101828]"
           >
             <Search size={18} strokeWidth={3} />
-            Swiv komann nan
+            Swiv komand nan
           </Link>
           <Link
             href="/menu"
@@ -151,7 +151,7 @@ export default function ConfirmationPage() {
           onClick={() => router.push("/suivi")}
           className="rounded-2xl bg-[#101828] px-12 py-6 font-black text-white transition-all hover:bg-brand-500 hover:scale-[1.02] active:scale-95 shadow-xl shadow-black/10"
         >
-          Swiv komann mwen
+          Swiv komand mwen
         </button>
         <button
           onClick={() => router.push("/")}

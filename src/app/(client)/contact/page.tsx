@@ -64,7 +64,7 @@ export default function ContactPage() {
               href="/suivi"
               className="inline-flex w-full items-center justify-center rounded-2xl border border-white/15 px-6 py-4 text-sm font-black text-white transition hover:bg-white/10 sm:w-auto"
             >
-              Swiv kòmann mwen
+              Swiv komand mwen
             </Link>
           </div>
         </div>

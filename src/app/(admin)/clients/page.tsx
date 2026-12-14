@@ -1,5 +1,7 @@
 "use client";
 
+import { getAdminSession } from "@/lib/admin-auth";
+import styles from "./Clients.module.css";
 import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { exportToExcel } from "@/lib/export-excel";
@@ -8,7 +10,9 @@ import {
   ArrowUpDown,
   Clock,
   Download,
-  Filter,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Mail,
   MapPin,
@@ -16,13 +20,12 @@ import {
   RefreshCcw,
   Search,
   ShoppingBag,
-  SlidersHorizontal,
   Trophy,
   UserRound,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorModal } from "@/components/ui/ErrorModal";
 
 type ClientAccount = {
@@ -51,7 +54,12 @@ const formatDateTime = (value?: string | null) => {
 export default function ClientsPage() {
   const [clients, setClients] = useState<ClientAccount[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errorModal, setErrorModal] = useState<{ isOpen: boolean; title: string; message: string; details?: string }>({
+  const [errorModal, setErrorModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    details?: string;
+  }>({
     isOpen: false,
     title: "Erreur",
     message: "",
@@ -62,17 +70,21 @@ export default function ClientsPage() {
   const [selectedDepartement, setSelectedDepartement] = useState("");
   const [selectedVille, setSelectedVille] = useState("");
   const [minOrders, setMinOrders] = useState<number | "">("");
-  const [sortBy, setSortBy] = useState<"orders" | "spent" | "name" | "last_login">("orders");
+  const [sortBy, setSortBy] = useState<
+    "orders" | "spent" | "name" | "last_login"
+  >("orders");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const loadClients = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     const [{ data, error }, ordersResult] = await Promise.all([
       supabase
-      .from("clients")
-      .select("id, nom, telephone, email, adresse, ville, departement, created_at, last_login_at")
-      .not("last_login_at", "is", null)
-      .order("last_login_at", { ascending: false }),
+        .from("clients")
+        .select(
+          "id, nom, telephone, email, adresse, ville, departement, created_at, last_login_at",
+        )
+        .not("last_login_at", "is", null)
+        .order("last_login_at", { ascending: false }),
       supabase
         .from("commandes")
         .select("client_user_id, total")
@@ -87,12 +99,18 @@ export default function ClientsPage() {
         details: "Veuillez rafraîchir la page.",
       });
     } else {
-      const stats = new Map<string, { order_count: number; total_spent: number }>();
+      const stats = new Map<
+        string,
+        { order_count: number; total_spent: number }
+      >();
 
       if (!ordersResult.error) {
         (ordersResult.data || []).forEach((order) => {
           const clientId = order.client_user_id as string;
-          const current = stats.get(clientId) || { order_count: 0, total_spent: 0 };
+          const current = stats.get(clientId) || {
+            order_count: 0,
+            total_spent: 0,
+          };
           stats.set(clientId, {
             order_count: current.order_count + 1,
             total_spent: current.total_spent + Number(order.total || 0),
@@ -107,7 +125,10 @@ export default function ClientsPage() {
             order_count: stats.get(client.id)?.order_count || 0,
             total_spent: stats.get(client.id)?.total_spent || 0,
           }))
-          .sort((a, b) => b.order_count - a.order_count || b.total_spent - a.total_spent),
+          .sort(
+            (a, b) =>
+              b.order_count - a.order_count || b.total_spent - a.total_spent,
+          ),
       );
     }
 
@@ -135,7 +156,8 @@ export default function ClientsPage() {
     clients.forEach((c) => {
       if (
         selectedDepartement &&
-        c.departement?.trim().toLowerCase() !== selectedDepartement.trim().toLowerCase()
+        c.departement?.trim().toLowerCase() !==
+          selectedDepartement.trim().toLowerCase()
       ) {
         return;
       }
@@ -163,13 +185,16 @@ export default function ClientsPage() {
 
     if (selectedDepartement) {
       result = result.filter(
-        (c) => c.departement?.trim().toLowerCase() === selectedDepartement.trim().toLowerCase(),
+        (c) =>
+          c.departement?.trim().toLowerCase() ===
+          selectedDepartement.trim().toLowerCase(),
       );
     }
 
     if (selectedVille) {
       result = result.filter(
-        (c) => c.ville?.trim().toLowerCase() === selectedVille.trim().toLowerCase(),
+        (c) =>
+          c.ville?.trim().toLowerCase() === selectedVille.trim().toLowerCase(),
       );
     }
 
@@ -195,7 +220,138 @@ export default function ClientsPage() {
     });
 
     return result;
-  }, [clients, searchTerm, selectedDepartement, selectedVille, minOrders, sortBy, sortOrder]);
+  }, [
+    clients,
+    searchTerm,
+    selectedDepartement,
+    selectedVille,
+    minOrders,
+    sortBy,
+    sortOrder,
+  ]);
+
+  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [importing, setImporting] = useState(false);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [importMessage, setImportMessage] = useState("");
+  const [importError, setImportError] = useState("");
+  const confirmImport = useRef<HTMLDialogElement>(null);
+  const selected = filteredClients.filter((c) => selection.has(c.id));
+  const allSelected =
+    !!filteredClients.length && selected.length === filteredClients.length;
+  function toggleSelection(id: string) {
+    setImportMessage("");
+    setSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  async function importSelection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (importing || !selected.length) return;
+    const password = new FormData(event.currentTarget).get("password");
+    setImporting(true);
+    setImportError("");
+    try {
+      const session = await getAdminSession();
+      if (!session?.user.email)
+        throw new Error("Reconnectez-vous au compte administrateur.");
+      const response = await fetch("/api/loyalty/clients/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: selected.map((c) => c.id),
+          email: session.user.email,
+          password,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Import impossible.");
+      setReasons(result.reasons ?? {});
+      setSelection(new Set());
+      const messages = [
+        result.created &&
+          (result.created === 1
+            ? "1 carte créée"
+            : `${result.created} cartes créées`),
+        result.existing &&
+          (result.existing === 1
+            ? "1 carte déjà associée"
+            : `${result.existing} cartes déjà associées`),
+        selected.length > 1 &&
+          result.skipped.length &&
+          `${result.skipped.length} à vérifier`,
+        result.missing && `${result.missing} compte(s) indisponible(s)`,
+      ];
+      setImportMessage(messages.filter(Boolean).join(" · "));
+      confirmImport.current?.close();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import impossible.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  useEffect(() => {
+    setSelection(new Set());
+    setImportMessage("");
+  }, [searchTerm, selectedDepartement, selectedVille, minOrders]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const listRef = useRef<HTMLElement>(null);
+  const pageSize = 25;
+  const pages = Math.max(1, Math.ceil(filteredClients.length / pageSize));
+  const page = Math.min(pageIndex, pages - 1);
+  const start = page * pageSize;
+  const visible = filteredClients.slice(start, start + pageSize);
+  useEffect(() => {
+    setPageIndex(0);
+  }, [
+    searchTerm,
+    selectedDepartement,
+    selectedVille,
+    minOrders,
+    sortBy,
+    sortOrder,
+  ]);
+
+  function changePage(next: number) {
+    setPageIndex(next);
+    listRef.current?.scrollIntoView({ block: "start" });
+  }
+
+  const pagination = pages > 1 && (
+    <nav aria-label="Pages des clients" className={styles.pages}>
+      <button
+        type="button"
+        aria-label="Page précédente"
+        disabled={!page}
+        onClick={() => changePage(page - 1)}
+      >
+        <ChevronLeft size={16} />
+      </button>
+      <select
+        aria-label="Choisir une page"
+        value={page}
+        onChange={(e) => changePage(Number(e.target.value))}
+      >
+        {Array.from({ length: pages }, (_, i) => (
+          <option key={i} value={i}>
+            Page {i + 1} sur {pages}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        aria-label="Page suivante"
+        disabled={page + 1 === pages}
+        onClick={() => changePage(page + 1)}
+      >
+        <ChevronRight size={16} />
+      </button>
+    </nav>
+  );
 
   const hasActiveFilters =
     Boolean(searchTerm) ||
@@ -215,7 +371,9 @@ export default function ClientsPage() {
   const metrics = useMemo(() => {
     const today = new Date().toDateString();
     const connectedToday = clients.filter((client) =>
-      client.last_login_at ? new Date(client.last_login_at).toDateString() === today : false,
+      client.last_login_at
+        ? new Date(client.last_login_at).toDateString() === today
+        : false,
     ).length;
 
     return {
@@ -307,14 +465,27 @@ export default function ClientsPage() {
           Gestion & Recherche des clients
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">
-          Recherchez par zone, commune, nom, téléphone ou filtrez par nombre de commandes pour analyser vos meilleurs clients.
+          Recherchez par zone, commune, nom, téléphone ou filtrez par nombre de
+          commandes pour analyser vos meilleurs clients.
         </p>
       </section>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <MetricCard label="Clients enregistres" value={metrics.total} icon={<UserRound />} />
-        <MetricCard label="Connexions aujourd'hui" value={metrics.connectedToday} icon={<Clock />} />
-        <MetricCard label="Commandes clients" value={metrics.totalOrders} icon={<ShoppingBag />} />
+        <MetricCard
+          label="Clients enregistrés"
+          value={metrics.total}
+          icon={<UserRound />}
+        />
+        <MetricCard
+          label="Connexions aujourd'hui"
+          value={metrics.connectedToday}
+          icon={<Clock />}
+        />
+        <MetricCard
+          label="Commandes clients"
+          value={metrics.totalOrders}
+          icon={<ShoppingBag />}
+        />
       </div>
 
       {/* Barre de Recherche et Filtres par Zone */}
@@ -353,7 +524,7 @@ export default function ClientsPage() {
         </div>
 
         {/* Grille des filtres avancés */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 pt-2 border-t border-gray-100 dark:border-gray-800">
           {/* Filtre Zone / Département */}
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -369,7 +540,9 @@ export default function ClientsPage() {
                 }}
                 className="w-full rounded-xl border border-gray-200 bg-white pl-8 pr-3 py-2 text-xs text-gray-900 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
               >
-                <option value="">Toutes les zones ({departements.length})</option>
+                <option value="">
+                  Toutes les zones ({departements.length})
+                </option>
                 {departements.map((dep) => (
                   <option key={dep} value={dep}>
                     {dep}
@@ -408,7 +581,11 @@ export default function ClientsPage() {
               min="0"
               placeholder="Ex: 1"
               value={minOrders}
-              onChange={(e) => setMinOrders(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setMinOrders(
+                  e.target.value === "" ? "" : Number(e.target.value),
+                )
+              }
               className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
             />
           </div>
@@ -431,8 +608,12 @@ export default function ClientsPage() {
               </select>
               <button
                 type="button"
-                title={sortOrder === "desc" ? "Ordre décroissant" : "Ordre croissant"}
-                onClick={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
+                title={
+                  sortOrder === "desc" ? "Ordre décroissant" : "Ordre croissant"
+                }
+                onClick={() =>
+                  setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))
+                }
                 className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
               >
                 <ArrowUpDown className="h-3.5 w-3.5" />
@@ -442,20 +623,112 @@ export default function ClientsPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="border-b border-gray-100 px-5 py-5 dark:border-gray-800 sm:px-6 flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white/90">
-              Liste des clients ({filteredClients.length} / {clients.length})
-            </h3>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {hasActiveFilters
-                ? `Résultats filtrés selon vos critères de recherche.`
-                : `Classement des clients par nombre de commandes.`}
-            </p>
-          </div>
+      <section
+        ref={listRef}
+        className={`${styles.directory} scroll-mt-24 rounded-2xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03]`}
+      >
+        <div className={styles.toolbar}>
+          <h3 className="flex items-center gap-2 font-semibold">
+            Clients
+            <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs text-orange-800">
+              {filteredClients.length}
+            </span>
+          </h3>
+          {!loading && filteredClients.length > 1 && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                className={styles.check}
+                checked={allSelected}
+                ref={(node) => {
+                  if (node)
+                    node.indeterminate = !!selected.length && !allSelected;
+                }}
+                onChange={() => {
+                  setImportMessage("");
+                  setSelection(
+                    allSelected
+                      ? new Set()
+                      : new Set(filteredClients.map((c) => c.id)),
+                  );
+                }}
+              />
+              {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
+            </label>
+          )}
+          {selected.length > 0 && (
+            <button
+              type="button"
+              className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+              disabled={!selected.length || importing}
+              onClick={() => {
+                setImportError("");
+                confirmImport.current?.showModal();
+              }}
+            >
+              Ajouter à la fidélité
+              {selected.length > 1 && ` (${selected.length})`}
+            </button>
+          )}
+          {!loading && pagination}
         </div>
-
+        {importMessage && (
+          <p role="status" className="px-4 pb-3 text-sm font-medium">
+            {importMessage}
+          </p>
+        )}
+        <dialog
+          ref={confirmImport}
+          aria-labelledby="import-title"
+          onCancel={(e) => {
+            if (importing) e.preventDefault();
+          }}
+          onClose={(e) => e.currentTarget.querySelector("form")?.reset()}
+          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-6 text-gray-900 shadow-xl backdrop:bg-gray-950/50 dark:bg-gray-900 dark:text-white"
+        >
+          <form onSubmit={importSelection} className="space-y-4">
+            <h2 id="import-title" className="text-lg font-bold">
+              Ajouter à la fidélité
+            </h2>
+            <p className="text-sm">
+              {selected.length === 1
+                ? `Créer une carte pour ${selected[0].nom} ?`
+                : `Créer les cartes de ${selected.length} clients ?`}{" "}
+              Les doublons seront ignorés.
+            </p>
+            <label className="block text-sm font-medium">
+              Mot de passe administrateur
+              <input
+                required
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                className="mt-2 block w-full rounded-lg border border-gray-300 bg-transparent p-2"
+              />
+            </label>
+            {importError && (
+              <p role="alert" className="text-sm text-red-500">
+                {importError}
+              </p>
+            )}
+            <div className="flex justify-end gap-4">
+              <button
+                disabled={importing}
+                type="button"
+                onClick={() => confirmImport.current?.close()}
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={importing || !selected.length}
+                className="rounded-xl bg-brand-500 px-4 py-2 font-semibold text-white"
+              >
+                {importing ? "Ajout en cours…" : "Confirmer l’ajout"}
+              </button>
+            </div>
+          </form>
+        </dialog>
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-10 w-10 animate-spin text-brand-500" />
@@ -470,7 +743,8 @@ export default function ClientsPage() {
               Aucun client ne correspond à vos critères de recherche.
             </p>
             <p className="text-xs text-gray-400">
-              Essayez de modifier votre recherche ou de réinitialiser vos filtres.
+              Essayez de modifier votre recherche ou de réinitialiser vos
+              filtres.
             </p>
             <button
               type="button"
@@ -482,89 +756,149 @@ export default function ClientsPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-[1160px] w-full text-left">
-              <thead>
-                <tr className="border-b border-gray-100 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:border-gray-800">
-                  <th className="px-5 py-4">Client</th>
-                  <th className="px-5 py-4">Classement</th>
-                  <th className="px-5 py-4">Contact</th>
-                  <th className="px-5 py-4">Adresse</th>
-                  <th className="px-5 py-4">Commandes</th>
-                  <th className="px-5 py-4">Total dépensé</th>
-                  <th className="px-5 py-4">Dernière connexion</th>
-                  <th className="px-5 py-4">Inscription</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {filteredClients.map((client, index) => (
-                  <tr key={client.id} className="transition hover:bg-gray-50/60 dark:hover:bg-white/5">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-sm font-black uppercase text-brand-600 dark:bg-brand-500/10">
-                          {client.nom?.slice(0, 2) || "CL"}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-gray-900 dark:text-white/90">{client.nom}</p>
-                          <p className="mt-1 text-xs text-gray-500">ID: {client.id.slice(0, 8)}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${
-                        index === 0
-                          ? "bg-amber-50 text-amber-700"
-                          : index === 1
-                            ? "bg-gray-100 text-gray-700"
-                            : index === 2
-                              ? "bg-orange-50 text-orange-700"
-                              : "bg-brand-50 text-brand-600"
-                      }`}>
-                        <Trophy className="h-3.5 w-3.5" />
-                        #{index + 1}
+          <>
+            <div className={`${styles.row} ${styles.head}`} aria-hidden="true">
+              <span>Client</span>
+              <span className={styles.zone}>Localisation</span>
+              <span className={styles.number}>Commandes</span>
+              <span className={styles.number}>Total dépensé</span>
+              <span className={styles.login}>Dernière connexion</span>
+            </div>
+            {visible.map((client, index) => {
+              const rank = start + index + 1;
+              const location = [client.ville, client.departement]
+                .filter(Boolean)
+                .join(", ");
+              const amount =
+                client.total_spent.toLocaleString("fr-FR", {
+                  maximumFractionDigits: 0,
+                }) + " HTG";
+              return (
+                <div
+                  key={client.id}
+                  className={styles.item}
+                  data-selected={selection.has(client.id)}
+                >
+                  <input
+                    type="checkbox"
+                    className={styles.check}
+                    aria-label={`Sélectionner ${client.nom}`}
+                    checked={selection.has(client.id)}
+                    onChange={() => toggleSelection(client.id)}
+                  />
+                  <details className={styles.entry}>
+                    <summary className={styles.row}>
+                      <span className={styles.identity}>
+                        <span className={styles.avatar}>
+                          {client.nom?.trim().slice(0, 2) || "CL"}
+                        </span>
+                        <span className={styles.name}>
+                          <strong>{client.nom || "Sans nom"}</strong>
+                          <span>
+                            {client.telephone ||
+                              client.email ||
+                              "Contact non renseigné"}
+                          </span>
+                          {reasons[client.id] && (
+                            <small
+                              role="status"
+                              className="block text-xs text-orange-700 dark:text-orange-300"
+                            >
+                              {reasons[client.id]}
+                            </small>
+                          )}
+                        </span>
                       </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                        <p className="flex items-center gap-2">
-                          <Phone className="h-4 w-4 text-gray-400" />
-                          {client.telephone || "Non renseigné"}
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <Mail className="h-4 w-4 text-gray-400" />
-                          {client.email || "Non renseigné"}
-                        </p>
+                      <span className={styles.zone}>
+                        <strong>
+                          {client.ville || client.departement || "—"}
+                        </strong>
+                        {client.ville && <span>{client.departement}</span>}
+                      </span>
+                      <span className={styles.orders}>
+                        {rank <= 3 &&
+                          sortBy === "orders" &&
+                          sortOrder === "desc" &&
+                          client.order_count > 0 && (
+                            <Trophy
+                              aria-label={`Rang ${rank}`}
+                              size={14}
+                              color={
+                                ["#ce8500", "#8995a6", "#ba693c"][rank - 1]
+                              }
+                            />
+                          )}
+                        {client.order_count}
+                        <span className={styles.mobile}>
+                          {client.order_count === 1 ? "commande" : "commandes"}
+                        </span>
+                      </span>
+                      <strong className={styles.amount}>{amount}</strong>
+                      <span className={styles.login}>
+                        {formatDateTime(client.last_login_at)}
+                      </span>
+                      <ChevronDown
+                        size={17}
+                        className={styles.chevron}
+                        aria-hidden
+                      />
+                    </summary>
+                    <dl className={styles.info}>
+                      <div>
+                        <dt>Coordonnées</dt>
+                        <dd>
+                          {client.telephone && (
+                            <a href={`tel:${client.telephone}`}>
+                              <Phone size={14} />
+                              {client.telephone}
+                            </a>
+                          )}
+                          {client.email && (
+                            <a href={`mailto:${client.email}`}>
+                              <Mail size={14} />
+                              {client.email}
+                            </a>
+                          )}
+                          {!client.telephone &&
+                            !client.email &&
+                            "Non renseignées"}
+                        </dd>
                       </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="max-w-[220px] space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                        <p className="font-semibold text-gray-900 dark:text-white/90">
-                          {[client.departement, client.ville].filter(Boolean).join(" - ") || "Non renseigné"}
-                        </p>
-                        {client.adresse ? (
-                          <p className="line-clamp-2 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                            {client.adresse}
-                          </p>
-                        ) : null}
+                      <div>
+                        <dt>Adresse</dt>
+                        <dd>
+                          {location || "Zone non renseignée"}
+                          <br />
+                          {client.adresse || "Adresse non renseignée"}
+                        </dd>
                       </div>
-                    </td>
-                    <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-white/90">
-                      {client.order_count}
-                    </td>
-                    <td className="px-5 py-4 text-sm font-semibold text-gray-900 dark:text-white/90">
-                      {new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(client.total_spent)} HTG
-                    </td>
-                    <td className="px-5 py-4 text-sm font-medium text-gray-900 dark:text-white/90">
-                      {formatDateTime(client.last_login_at)}
-                    </td>
-                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">
-                      {formatDateTime(client.created_at)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <div>
+                        <dt>Activité</dt>
+                        <dd>
+                          Dernière connexion ·{" "}
+                          {formatDateTime(client.last_login_at)}
+                          <br />
+                          Inscription ·{" "}
+                          {client.created_at
+                            ? formatDateTime(client.created_at)
+                            : "Non renseignée"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Référence</dt>
+                        <dd>
+                          Position dans la liste · #{rank}
+                          <br />
+                          ID · {client.id.slice(0, 8)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </details>
+                </div>
+              );
+            })}
+            {pages > 1 && <div className={styles.footer}>{pagination}</div>}
+          </>
         )}
       </section>
     </div>
@@ -588,7 +922,9 @@ function MetricCard({
           {icon}
         </div>
       </div>
-      <p className="mt-4 text-2xl font-semibold text-gray-900 dark:text-white/90">{value}</p>
+      <p className="mt-4 text-2xl font-semibold text-gray-900 dark:text-white/90">
+        {value}
+      </p>
     </div>
   );
 }

@@ -567,7 +567,7 @@ export default function MenuPage() {
                     <img
                       src={imagePreview}
                       alt="Apercu du plat"
-                      className="h-40 w-full rounded-xl object-cover"
+                      className="h-52 w-full rounded-xl bg-white p-2 object-contain"
                     />
                   ) : (
                     <>

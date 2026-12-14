@@ -62,6 +62,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const fetchSession = async () => {
       const storedId = localStorage.getItem("taitai_user_id");
       if (storedId) {
+        localStorage.removeItem("taitai-loyalty-token");
         const lastActivity = Number(localStorage.getItem(SESSION_LAST_ACTIVITY_KEY) || "0");
 
         if (!lastActivity || Date.now() - lastActivity > SESSION_TIMEOUT_MS) {
@@ -176,6 +177,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // Retourner les données utilisateur (sans le hash)
     const { mot_de_passe_hash: _, ...userWithoutHash } = userData;
     setUser(userWithoutHash as any);
+    localStorage.removeItem("taitai-loyalty-token");
     localStorage.setItem("taitai_user_id", userData.id);
     localStorage.setItem(SESSION_LAST_ACTIVITY_KEY, String(Date.now()));
   };
@@ -247,6 +249,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     setUser(data);
+    localStorage.removeItem("taitai-loyalty-token");
     localStorage.setItem("taitai_user_id", data.id);
     localStorage.setItem(SESSION_LAST_ACTIVITY_KEY, String(Date.now()));
   };

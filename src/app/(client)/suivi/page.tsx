@@ -131,7 +131,7 @@ export default function SuiviPage() {
     <div className="mx-auto max-w-3xl space-y-10 py-6 sm:space-y-16 sm:py-10">
       <div className="space-y-4 text-center">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#101828] sm:text-5xl">Swivi kòmann</h1>
-        <p className="text-base font-medium text-[#667085] sm:text-lg">Swiv kòmann ou an tan reyèl.</p>
+        <p className="text-base font-medium text-[#667085] sm:text-lg">Swiv komand ou an tan reyèl.</p>
       </div>
 
       <div className="space-y-8 rounded-3xl border border-gray-100 bg-white p-5 shadow-xl sm:p-8">

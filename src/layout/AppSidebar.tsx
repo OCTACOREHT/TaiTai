@@ -10,9 +10,11 @@ import { clearAdminSession, getAdminSession } from "@/lib/admin-auth";
 import { roleLabels } from "@/lib/admin-team";
 import type { CmsUser } from "@/types/cms";
 import {
+  Award,
   BadgePercent,
   BarChart3,
   ChefHat,
+  ChevronDown,
   ClipboardCheck,
   Globe,
   LayoutDashboard,
@@ -28,7 +30,14 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const navItems = [
+type NavItem = {
+  name: string;
+  path: string;
+  icon: React.ReactNode;
+  subItems?: { name: string; path: string }[];
+};
+
+const navItems: NavItem[] = [
   { name: "Dashboard", path: "/dashboard", icon: <LayoutDashboard size={20} strokeWidth={2} /> },
   { name: "Données & Statistiques", path: "/data", icon: <BarChart3 size={20} strokeWidth={2} /> },
   { name: "Commandes", path: "/commandes", icon: <ReceiptText size={20} strokeWidth={2} /> },
@@ -39,6 +48,16 @@ const navItems = [
   { name: "Stocks", path: "/stocks", icon: <PackageSearch size={20} strokeWidth={2} /> },
   { name: "Fournisseurs", path: "/fournisseurs", icon: <Store size={20} strokeWidth={2} /> },
   { name: "Clients", path: "/clients", icon: <UsersRound size={20} strokeWidth={2} /> },
+  {
+    name: "Carte Fidélité",
+    path: "/carte-fidelite",
+    icon: <Award size={20} strokeWidth={2} />,
+    subItems: [
+      { name: "Dashboard", path: "/carte-fidelite" },
+      { name: "Clients", path: "/carte-fidelite/clients" },
+      { name: "Paramètres", path: "/carte-fidelite/parametres" },
+    ],
+  },
   { name: "Modération", path: "/moderation", icon: <MessageSquare size={20} strokeWidth={2} /> },
   { name: "Equipe", path: "/equipe", icon: <UserCog size={20} strokeWidth={2} /> },
   { name: "Site Public", path: "/", icon: <Globe size={20} strokeWidth={2} /> },
@@ -50,6 +69,9 @@ const AppSidebar: React.FC = () => {
   const router = useRouter();
   const [role, setRole] = useState<string | null>(null);
   const [user, setUser] = useState<CmsUser | null>(null);
+  const [openSubmenu, setOpenSubmenu] = useState<string | null>(
+    pathname.startsWith("/carte-fidelite") ? "/carte-fidelite" : null,
+  );
 
   useEffect(() => {
     const loadSession = async () => {
@@ -130,25 +152,83 @@ const AppSidebar: React.FC = () => {
             </h2>
 
             <ul className="flex flex-col gap-2">
-              {visibleNavItems.map((nav) => (
-                <li key={nav.path}>
-                  <Link
-                    href={nav.path}
-                    className={`menu-item group ${
-                      isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
-                    }`}
-                  >
-                    <span
-                      className={isActive(nav.path) ? "menu-item-icon-active" : "menu-item-icon-inactive"}
+              {visibleNavItems.map((nav) => {
+                const hasSub = Boolean(nav.subItems && nav.subItems.length > 0);
+                const submenuOpen = openSubmenu === nav.path || isActive(nav.path);
+                const showLabel = isExpanded || isHovered || isMobileOpen;
+
+                if (hasSub && nav.subItems) {
+                  return (
+                    <li key={nav.path}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenSubmenu((prev) => (prev === nav.path ? null : nav.path))
+                        }
+                        className={`menu-item group w-full ${
+                          isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                        }`}
+                      >
+                        <span
+                          className={isActive(nav.path) ? "menu-item-icon-active" : "menu-item-icon-inactive"}
+                        >
+                          {nav.icon}
+                        </span>
+                        {showLabel && (
+                          <>
+                            <span className="menu-item-text flex-1 text-left">{nav.name}</span>
+                            <ChevronDown
+                              size={16}
+                              className={`transition-transform duration-200 ${
+                                submenuOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </>
+                        )}
+                      </button>
+                      {showLabel && submenuOpen && (
+                        <ul className="mt-1.5 ml-7 flex flex-col gap-1 border-l border-gray-200 pl-3 dark:border-gray-800">
+                          {nav.subItems.map((sub) => {
+                            const subActive = pathname === sub.path;
+                            return (
+                              <li key={sub.path}>
+                                <Link
+                                  href={sub.path}
+                                  className={`block rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                                    subActive
+                                      ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                                      : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                                  }`}
+                                >
+                                  {sub.name}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                }
+
+                return (
+                  <li key={nav.path}>
+                    <Link
+                      href={nav.path}
+                      className={`menu-item group ${
+                        isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                      }`}
                     >
-                      {nav.icon}
-                    </span>
-                    {(isExpanded || isHovered || isMobileOpen) && (
-                      <span className="menu-item-text">{nav.name}</span>
-                    )}
-                  </Link>
-                </li>
-              ))}
+                      <span
+                        className={isActive(nav.path) ? "menu-item-icon-active" : "menu-item-icon-inactive"}
+                      >
+                        {nav.icon}
+                      </span>
+                      {showLabel && <span className="menu-item-text">{nav.name}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </nav>

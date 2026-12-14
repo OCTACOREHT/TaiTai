@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
+import ClientAccountMenu from "./ClientAccountMenu";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import {
@@ -136,7 +137,7 @@ function ModalPortal({ children }: { children: React.ReactNode }) {
   return createPortal(children, document.body);
 }
 
-export default function AuthModal() {
+export default function AuthModal({ showNewCard = false }: { showNewCard?: boolean }) {
   const { user, signIn, signUp, resetPassword, signOut } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
@@ -153,7 +154,6 @@ export default function AuthModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [showUserMenu, setShowUserMenu] = useState(false);
   const selectedCities = CITIES_BY_DEPARTMENT[departement] || [];
 
   useEffect(() => {
@@ -249,74 +249,7 @@ export default function AuthModal() {
   };
 
   if (user) {
-    const initials = user.nom?.slice(0, 2).toUpperCase() ?? "TT";
-    const firstName = user.nom.split(" ")[0] || "Kont";
-    return (
-      <div className="relative">
-        <button
-          onClick={() => setShowUserMenu((value) => !value)}
-          className="group flex items-center gap-3 rounded-2xl border border-brand-500/20 bg-white px-2.5 py-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-lg hover:shadow-brand-500/10 sm:px-3"
-        >
-          <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-[#101828] text-sm font-black uppercase text-brand-500 shadow-inner">
-            {initials}
-            <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-green-500" />
-          </span>
-          <span className="hidden min-w-0 flex-col sm:flex">
-            <span className="max-w-28 truncate text-xs font-black uppercase tracking-wider text-[#98A2B3]">
-              Konekte
-            </span>
-            <span className="max-w-32 truncate text-sm font-black text-[#101828] group-hover:text-brand-500">
-              {firstName}
-            </span>
-          </span>
-          <ChevronRight className="hidden h-4 w-4 rotate-90 text-[#98A2B3] transition group-hover:text-brand-500 sm:block" />
-        </button>
-
-        {showUserMenu && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
-            <div className="absolute right-0 top-full z-50 mt-3 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-2xl">
-              <div className="bg-[#101828] p-5 text-white">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-500 text-sm font-black uppercase text-white">
-                    {initials}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-black">{user.nom}</p>
-                    <p className="mt-1 text-xs font-bold text-white/60">Kont kliyan TaïTaï</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-3 p-4">
-                <div className="rounded-2xl bg-gray-50 p-4">
-                  <p className="text-xs font-black uppercase tracking-widest text-[#98A2B3]">Kontak</p>
-                  <p className="mt-2 text-sm font-bold text-[#101828]">{user.telephone}</p>
-                  {user.email ? <p className="mt-1 truncate text-xs font-medium text-[#667085]">{user.email}</p> : null}
-                </div>
-                {user.ville || user.departement ? (
-                  <div className="rounded-2xl bg-brand-500/10 p-4">
-                    <p className="text-xs font-black uppercase tracking-widest text-brand-700">Adrès</p>
-                    <p className="mt-2 text-sm font-bold text-[#101828]">
-                      {[user.ville, user.departement].filter(Boolean).join(", ")}
-                    </p>
-                  </div>
-                ) : null}
-              <button
-                onClick={async () => {
-                  await signOut();
-                  setShowUserMenu(false);
-                }}
-                  className="w-full rounded-2xl bg-red-50 py-3 text-sm font-black text-red-600 transition hover:bg-red-100"
-              >
-                Dekonekte
-              </button>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    );
+    return <ClientAccountMenu user={user} showNewCard={showNewCard} signOut={signOut} />;
   }
 
   return (

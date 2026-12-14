@@ -345,7 +345,7 @@ export default function PanierPage() {
       const invalidCartItems = cart.filter((item) => !uuidPattern.test(item.id));
       if (invalidCartItems.length > 0) {
         invalidCartItems.forEach((item) => removeItem(item.id));
-        throw new Error("Gen ansyen atik nan panyen an. Nou retire yo, tanpri ajoute plat yo ankò.");
+        throw new Error("Gen ansyen atik nan panye a. Nou retire yo, tanpri ajoute plat yo ankò.");
       }
 
       const menuItemIds = cart.map((item) => item.id);
@@ -372,14 +372,14 @@ export default function PanierPage() {
           throw new Error(
             "Sa pa disponib ankò: " +
               outOfStockItems.map((item) => item.nom).join(", ") +
-              ". Tanpri retire yo nan panyen ou."
+              ". Tanpri retire yo nan panye ou."
           );
         }
         
         throw new Error(
           "Stok la pa sifi pou: " +
             unavailableItems.map((item) => item.nom).join(", ") +
-            ". Tanpri ajiste panyen ou."
+            ". Tanpri ajiste panye ou."
         );
       }
 
@@ -488,7 +488,7 @@ export default function PanierPage() {
             <ShoppingCart size={48} className="sm:h-14 sm:w-14" />
           </div>
           <div className="space-y-3">
-            <h1 className="text-3xl font-bold text-[#101828] sm:text-4xl">Panyen ou vid</h1>
+            <h1 className="text-3xl font-bold text-[#101828] sm:text-4xl">Panye ou vid</h1>
             <p className="text-base text-[#667085] font-medium sm:text-lg">Chwazi youn nan espesyalite nou yo !</p>
           </div>
           <button

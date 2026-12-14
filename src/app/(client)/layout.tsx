@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Outfit } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ShoppingCart, Home, UtensilsCrossed, MapPin, History, Phone } from "lucide-react";
+import { ShoppingCart, Home, UtensilsCrossed, MapPin, History, TicketPercent, Phone } from "lucide-react";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/components/common/CmsShared";
@@ -29,11 +30,44 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
 
+  const [newCardOwner, setNewCardOwner] = useState<string | null>(null);
+  const showNewCard = !!user && newCardOwner === user.id;
+  const viewingCard = pathname.startsWith("/fidelite/carte/");
+  useEffect(() => {
+    setNewCardOwner(null);
+    if (!user) return;
+    const { id, email, telephone } = user;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    function refresh() {
+      fetch("/api/loyalty/card/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account: { id, email, telephone }, badgeOnly: true }),
+        signal: controller.signal,
+      }).then(res => res.ok ? res.json() : null).then(data => {
+        if (controller.signal.aborted) return;
+        const remaining = data?.remaining ?? 0;
+        setNewCardOwner(remaining > 0 ? id : null);
+        if (remaining > 0) {
+          timer = window.setTimeout(refresh, Math.min(remaining, 2_000_000_000));
+        }
+      }).catch(() => {
+        if (!controller.signal.aborted) setNewCardOwner(null);
+      });
+    }
+    refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [user, viewingCard]);
+
   const isProtected = pathname === "/panier" || pathname === "/suivi" || pathname === "/historique";
   const protectedMessage =
     pathname === "/suivi" || pathname === "/historique"
-      ? "Ou dwe konekte pou swiv kòmann ou yo."
-      : "Ou dwe konekte pou antre nan panyen an epi pase kòmann.";
+      ? "Ou dwe konekte pou swiv komand ou yo."
+      : "Ou dwe konekte pou antre nan panye a epi pase kòmann.";
   if (isProtected && !loading && !user) {
     return (
       <div className={`${outfit.className} flex min-h-screen flex-col items-center justify-center gap-8 bg-[#F9FAFB] px-6 text-center`}>
@@ -49,7 +83,7 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
           <h1 className="text-3xl font-black text-[#101828]">Koneksyon obligatwa</h1>
           <p className="max-w-sm font-medium text-[#667085]">{protectedMessage}</p>
           <p className="hidden">
-            Ou dwe konekte pou antre nan panyen an epi pase kòmann.
+            Ou dwe konekte pou antre nan panye a epi pase kòmann.
           </p>
         </div>
         <AuthModal />
@@ -60,14 +94,15 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
   const navLinks = [
     { href: "/", label: "Akèy", icon: Home },
     { href: "/menu", label: "Meni nou", icon: UtensilsCrossed },
-    { href: "/suivi", label: "Swiv kòmann mwen", icon: MapPin },
+    { href: "/suivi", label: "Swiv komand mwen", icon: MapPin },
     { href: "/historique", label: "Istorik", icon: History },
+    ...(user ? [{ href: "/fidelite/carte", label: "Kat fidelite", icon: TicketPercent }] : []),
     { href: "/contact", label: "Kontak", icon: Phone },
   ];
 
   return (
     <div className={`${outfit.className} min-h-screen bg-[#F9FAFB] pb-20 text-[#101828] selection:bg-brand-500 selection:text-white md:pb-0`}>
-      <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-gray-200 bg-white">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="group flex items-center">
             <div className="relative h-8 w-32 transition-transform group-hover:scale-105">
@@ -81,21 +116,25 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
                 key={link.href}
                 href={link.href}
                 className={cn(
+                  link.href === "/fidelite/carte" && "relative hidden xl:block",
                   "whitespace-nowrap text-sm font-semibold transition hover:text-brand-500",
-                  pathname === link.href ? "text-brand-500" : "text-[#475467]",
+                  pathname === link.href || (link.href === "/fidelite/carte" && pathname.startsWith("/fidelite/")) ? "text-brand-500" : "text-[#475467]",
                 )}
               >
                 {link.label}
+                {showNewCard && link.href === "/fidelite/carte" && (
+                  <span className="absolute -top-4 right-0 rounded-full bg-orange-600 px-1.5 py-0.5 text-[9px] leading-none text-white">Nouvo</span>
+                )}
               </Link>
             ))}
           </nav>
 
           <div className="flex items-center gap-3">
-            <AuthModal />
+            <AuthModal showNewCard={showNewCard} />
             <Link
               href="/panier"
               className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 bg-white text-[#475467] shadow-sm transition hover:border-brand-500 hover:text-brand-500"
-              title="Panyen"
+              title="Panye"
             >
               <ShoppingCart size={20} />
               {totalItems > 0 && (
@@ -112,10 +151,10 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-between border-t border-gray-100 bg-white/90 px-1 shadow-[0_-8px_30px_rgb(0,0,0,0.04)] backdrop-blur-xl sm:px-3 md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-between border-t border-gray-100 bg-white px-1 shadow-[0_-8px_30px_rgb(0,0,0,0.04)] sm:px-3 md:hidden">
         {navLinks.map((link) => {
           const Icon = link.icon;
-          const isActive = pathname === link.href;
+          const isActive = pathname === link.href || (link.href === "/fidelite/carte" && pathname.startsWith("/fidelite/"));
           return (
             <Link
               key={link.href}
@@ -125,10 +164,21 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
                 isActive ? "scale-110 text-brand-500" : "text-[#98A2B3] hover:text-[#475467]",
               )}
             >
-              <div className={cn("flex h-9 w-9 items-center justify-center rounded-2xl transition-all", isActive ? "bg-brand-500/10" : "")}>
+              <div className={cn("relative flex h-9 w-9 items-center justify-center rounded-2xl transition-all", isActive ? "bg-brand-500/10" : "")}>
+                {showNewCard && link.href === "/fidelite/carte" && (
+                  <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full bg-orange-600 px-1.5 py-0.5 text-[9px] leading-none font-bold text-white">Nouvo</span>
+                )}
                 <Icon size={isActive ? 21 : 19} strokeWidth={isActive ? 2.5 : 2} />
               </div>
-              <span className="max-w-full truncate text-[9px] font-bold uppercase tracking-wide sm:text-[10px]">{link.label.split(" ")[0]}</span>
+              {link.href === "/fidelite/carte" ? (
+                <span className="relative h-[1.5em] w-full text-center text-[10px] font-bold leading-tight sm:text-[11px]">
+                  <span className="absolute inset-x-0 top-0">{link.label}</span>
+                </span>
+              ) : (
+                <span className="max-w-full truncate text-[9px] font-bold uppercase tracking-wide sm:text-[10px]">
+                  {link.label.split(" ")[0]}
+                </span>
+              )}
             </Link>
           );
         })}
