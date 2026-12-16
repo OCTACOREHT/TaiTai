@@ -3,7 +3,8 @@
 import CardInfo from "@/components/loyalty/CardInfo";
 import CardHistory from "@/components/loyalty/CardHistory";
 import { StampGrid } from "@/components/loyalty/Rewards";
-import QrCodeCanvas from "@/components/loyalty/QrCodeCanvas";
+import dynamic from "next/dynamic";
+import { resolveRewards } from "@/lib/rewards";
 import {
   ensureServiceWorkerReady,
   urlBase64ToUint8Array,
@@ -20,7 +21,6 @@ import {
   BellRing,
   Cake,
   CheckCircle2,
-  Clock,
   Download,
   ExternalLink,
   Gift,
@@ -30,10 +30,22 @@ import {
   Share,
   Smartphone,
 } from "lucide-react";
-import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+// Three.js est chargé uniquement côté navigateur
+const LoyaltyCard3D = dynamic(
+  () => import("@/components/loyalty/LoyaltyCard3D"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex aspect-[1.45] w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+      </div>
+    ),
+  },
+);
 
 interface CardResponse {
   client: LoyaltyClient;
@@ -401,8 +413,23 @@ export default function DigitalLoyaltyCardPage() {
   const stampsRequired = settings.stamps_required || 10;
   const cardUrl = origin ? `${origin}/fidelite/carte/${client.qr_token}` : "";
 
+  // Accueil selon l'heure de la journée
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Bonjour" : hour < 18 ? "Bon après-midi" : "Bonsoir";
+
+  // Prochain palier de récompense
+  const currentStamps = Math.min(client.stamps_count, stampsRequired);
+  const rewards = resolveRewards(
+    settings.rewards ?? [],
+    client.reward_overrides ?? [],
+    stampsRequired,
+  );
+  const nextReward = rewards.find((r) => r.stamp > currentStamps);
+  const stampsToNext = nextReward ? nextReward.stamp - currentStamps : 0;
+
   return (
-    <div className="min-h-[85vh] bg-gradient-to-b from-orange-50/80 to-white px-4 py-8 dark:from-gray-950 dark:to-gray-900">
+    <div className="min-h-[85vh] py-4">
       <div className="mx-auto max-w-xl space-y-5">
         {/* Bannière Anniversaire */}
         {birthdayToday && birthdayMessage && (
@@ -417,74 +444,38 @@ export default function DigitalLoyaltyCardPage() {
           </div>
         )}
 
-        {/* Carte Digitale */}
-        <div className="overflow-hidden rounded-3xl border border-orange-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900">
-          {/* Top header */}
-          <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-6 text-white">
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-white/95 px-2.5 py-1">
-                <Image
-                  src="/images/logo/tailogo.png"
-                  alt="TaïTaï"
-                  width={90}
-                  height={36}
-                  className="h-7 w-auto object-contain"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <CardHistory token={token} />
-                <CardInfo token={token} client={client} onSave={loadCard} />
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="text-xs uppercase tracking-wider text-white/90">
-                  Carte de fidélité
-                </p>
-                <h1 className="text-2xl font-bold [overflow-wrap:anywhere]">
-                  {client.first_name} {client.last_name}
-                </h1>
-              </div>
-              {client.status === "active" ? (
-                <span className="relative grid size-16 shrink-0 -rotate-6 place-items-center text-white">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 64 64"
-                    className="absolute inset-0 size-full fill-none stroke-current"
-                  >
-                    <circle cx="32" cy="32" r="30" strokeWidth="1.5" />
-                    <circle
-                      cx="32"
-                      cy="32"
-                      r="27"
-                      strokeDasharray="1 3"
-                      strokeLinecap="round"
-                    />
-                    <path d="M14 32h36" strokeOpacity=".75" />
-                  </svg>
-                  <span className="flex flex-col items-center">
-                    <Image
-                      src="/images/logo/tailogo.png"
-                      alt="TaïTaï"
-                      width={38}
-                      height={14}
-                      className="mb-1 h-3.5 w-auto brightness-0 invert"
-                    />
-                    <span className="text-[10px] leading-[18px] font-semibold tracking-wide">
-                      Active
-                    </span>
-                  </span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                  <Clock className="size-3.5" /> En attente
-                </span>
-              )}
-            </div>
+        {/* En-tête + actions */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">
+              Ma carte de fidélité
+            </p>
+            <h1 className="truncate text-xl font-bold text-gray-900 dark:text-white">
+              {greeting}, {client.first_name}
+            </h1>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <CardHistory token={token} />
+            <CardInfo token={token} client={client} onSave={loadCard} />
+          </div>
+        </div>
 
-          {/* Tampons */}
+        {/* Carte physique 3D (recto : identité, verso : QR code) */}
+        <LoyaltyCard3D
+          firstName={client.first_name}
+          lastName={client.last_name}
+          qrValue={cardUrl || client.qr_token}
+          qrToken={client.qr_token}
+          active={client.status === "active"}
+          memberSince={
+            client.created_at
+              ? String(new Date(client.created_at).getFullYear())
+              : undefined
+          }
+        />
+
+        {/* Tampons : bloc séparé de la carte */}
+        <section className="rounded-3xl border border-orange-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-900">
           <div className="px-2 py-6 sm:px-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
@@ -499,6 +490,42 @@ export default function DigitalLoyaltyCardPage() {
                 <Gift className="h-3.5 w-3.5" />
                 {client.gifts_count} cadeau(x)
               </span>
+            </div>
+
+            {/* Progression vers le prochain cadeau */}
+            <div className="mb-4 px-1">
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={stampsRequired}
+                aria-valuenow={currentStamps}
+                aria-label="Progression du cycle"
+                className="relative h-2.5 rounded-full bg-orange-100 dark:bg-gray-800"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 transition-[width] duration-700 ease-out"
+                  style={{ width: `${(currentStamps / stampsRequired) * 100}%` }}
+                />
+                {rewards.map((r) => (
+                  <span
+                    key={r.stamp}
+                    aria-hidden
+                    className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm dark:border-gray-900 ${
+                      r.stamp <= currentStamps ? "bg-orange-500" : "bg-amber-300"
+                    }`}
+                    style={{ left: `${(r.stamp / stampsRequired) * 100}%` }}
+                  />
+                ))}
+              </div>
+              {nextReward && (
+                <p className="mt-2.5 text-xs text-gray-600 dark:text-gray-300">
+                  Plus que{" "}
+                  <strong className="text-orange-600">
+                    {stampsToNext} tampon{stampsToNext > 1 ? "s" : ""}
+                  </strong>{" "}
+                  avant : <strong className="text-gray-900 dark:text-white">{nextReward.text}</strong>
+                </p>
+              )}
             </div>
 
             <StampGrid
@@ -536,18 +563,12 @@ export default function DigitalLoyaltyCardPage() {
                 )}
               </div>
             )}
+          </div>
+        </section>
 
-            {/* QR Code personnel */}
-            <div className="mt-6 flex flex-col items-center border-t border-gray-100 pt-6 dark:border-gray-800">
-              <QrCodeCanvas
-                value={cardUrl || client.qr_token}
-                size={165}
-                label={`Présentez ce code en caisse : ${client.qr_token}`}
-              />
-            </div>
-
-            {/* PWA Install + Notifications */}
-            <div className="mt-5 space-y-2.5 border-t border-gray-100 pt-5 dark:border-gray-800">
+        {/* PWA Install + Notifications */}
+        <section className="rounded-3xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+            <div className="space-y-2.5">
               {isInstalled ? (
                 justInstalled && (
                   <div className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
@@ -687,8 +708,7 @@ export default function DigitalLoyaltyCardPage() {
                 </p>
               )}
             </div>
-          </div>
-        </div>
+        </section>
 
         {/* Historique */}
         {stamps.length > 0 && (

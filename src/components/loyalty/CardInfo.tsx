@@ -53,7 +53,7 @@ export default function CardInfo({
           dialog.current?.querySelector("form")?.reset();
           dialog.current?.showModal();
         }}
-        className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/35 focus-visible:outline-2 focus-visible:outline-white"
+        className="grid size-10 cursor-pointer [corner-shape:round] place-items-center rounded-full border border-orange-100 bg-white text-orange-600 shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:bg-orange-50 hover:shadow-md active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 dark:border-gray-700 dark:bg-gray-900 dark:text-orange-400"
       >
         <CircleAlert size={18} aria-hidden />
       </button>

@@ -47,6 +47,21 @@ function MenuContent() {
 
   const categories = ["Tous", "Grillades", "Signature", "Burgers", "Pâtes", "Déjeuner", "Boissons"];
   const daysOfWeek = ["Tous", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+  // Libellés en kreyòl (les valeurs restent en français, comme en base)
+  const dayLabels: Record<string, string> = {
+    Tous: "Tout jou",
+    Lundi: "Lendi",
+    Mardi: "Madi",
+    Mercredi: "Mèkredi",
+    Jeudi: "Jedi",
+    Vendredi: "Vandredi",
+    Samedi: "Samdi",
+    Dimanche: "Dimanch",
+  };
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    setToday(["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"][new Date().getDay()]);
+  }, []);
   const categoryLabels: Record<string, string> = {
     Tous: "Tout",
     Grillades: "Griyay",
@@ -186,67 +201,145 @@ function MenuContent() {
         </div>
       )}
 
-      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-black tracking-tight text-[#101828] sm:text-4xl md:text-5xl">Meni nou</h1>
-          <p className="text-base md:text-lg text-[#667085] font-medium">Dekouvri bon gou kreyòl lakay nou.</p>
+      {/* En-tête */}
+      <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-[#E8892B]">
+            Kizin kreyòl · TaïTaï
+          </p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-[#101828] md:text-4xl">Meni nou</h1>
+          <p className="mt-2 text-sm font-medium text-[#667085] md:text-base">
+            Dekouvri bon gou kreyòl lakay nou
+            {!loading && (
+              <>
+                {" "}· <span className="font-bold text-[#101828]">{items.length} plat</span> disponib
+              </>
+            )}
+          </p>
         </div>
-        
-        <div className="flex flex-col gap-4 sm:flex-row">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#98A2B3]" size={20} />
-            <input 
-              type="text"
-              placeholder="Chèche yon plat..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-2xl border border-gray-200 bg-white py-4 pl-12 pr-6 text-sm font-medium shadow-sm transition-all focus:border-[#F4A640] focus:outline-none focus:ring-4 focus:ring-[#F4A640]/10 sm:w-[28rem]"
-            />
+
+        <label className="relative block w-full md:w-96">
+          <span className="sr-only">Chèche yon plat</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#98A2B3]" size={18} />
+          <input
+            type="search"
+            placeholder="Chèche yon plat..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-10 text-sm font-medium shadow-sm transition focus:border-[#F4A640] focus:outline-none focus:ring-4 focus:ring-[#F4A640]/15 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Efase rechèch la"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-[#98A2B3] transition hover:bg-gray-100 hover:text-[#101828]"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </label>
+      </header>
+
+      {/* Filtres : catégories + jours */}
+      <section
+        aria-label="Filtre meni"
+        className="sticky top-20 z-40 -mx-4 border-y border-gray-200 bg-white/95 backdrop-blur-md md:static md:mx-0 md:rounded-2xl md:border md:bg-white md:shadow-sm md:backdrop-blur-none"
+      >
+        {/* Catégories */}
+        <div role="tablist" aria-label="Kategori" className="flex gap-1 overflow-x-auto border-b border-gray-100 px-3 no-scrollbar md:px-4">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            const count = cat === "Tous" ? items.length : items.filter((i) => i.categorie === cat).length;
+            return (
+              <button
+                key={cat}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(cat)}
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-3.5 text-sm font-bold transition-colors ${
+                  active ? "text-[#101828]" : "text-[#667085] hover:text-[#101828]"
+                }`}
+              >
+                {categoryLabels[cat] || cat}
+                {!loading && (
+                  <span
+                    className={`rounded-md px-1.5 py-px text-[11px] font-bold ${
+                      active ? "bg-[#F4A640]/15 text-[#C46A0E]" : "bg-gray-100 text-[#98A2B3]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+                <span
+                  aria-hidden
+                  className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full transition ${active ? "bg-[#F4A640]" : "bg-transparent"}`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Jours */}
+        <div className="flex items-center gap-3 px-3 py-2.5 md:px-4">
+          <span className="hidden shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#98A2B3] sm:inline-flex">
+            <CalendarDays size={14} />
+            Jou
+          </span>
+          <div className="-my-1 flex gap-2 overflow-x-auto py-1 no-scrollbar">
+            {daysOfWeek.map((day) => {
+              const active = selectedDay === day;
+              const isToday = day === today;
+              return (
+                <button
+                  key={day}
+                  onClick={() => setSelectedDay(day)}
+                  aria-pressed={active}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-bold transition-colors [corner-shape:round] ${
+                    active
+                      ? "border-[#101828] bg-[#101828] text-white"
+                      : "border-gray-200 bg-white text-[#667085] hover:border-gray-300 hover:text-[#101828]"
+                  }`}
+                >
+                  {isToday && (
+                    <span
+                      aria-hidden
+                      className={`size-1.5 rounded-full ${active ? "bg-[#F4A640]" : "bg-[#E8892B]"}`}
+                    />
+                  )}
+                  {dayLabels[day] || day}
+                  {isToday && (
+                    <span className={`font-semibold ${active ? "text-white/60" : "text-[#C46A0E]"}`}>
+                      · Jodi a
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Day Selector */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-6 shadow-sm">
-        <div className="flex items-center gap-3 mb-4">
-          <CalendarDays className="text-[#F4A640]" size={24} />
-          <h2 className="text-lg md:text-xl font-bold text-[#101828]">Menu par jour</h2>
+      {/* Résultats */}
+      {!loading && (selectedCategory !== "Tous" || selectedDay !== "Tous" || searchQuery) && (
+        <div className="-mt-4 flex flex-wrap items-center justify-between gap-2 text-sm md:-mt-6">
+          <p className="font-medium text-[#667085]">
+            <span className="font-bold text-[#101828]">{filteredItems.length}</span> rezilta
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategory("Tous");
+              setSelectedDay("Tous");
+              setSearchQuery("");
+            }}
+            className="inline-flex items-center gap-1 font-bold text-[#C46A0E] transition hover:text-[#101828]"
+          >
+            <X size={14} />
+            Efase filtre yo
+          </button>
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-          {daysOfWeek.map(day => (
-            <button
-              key={day}
-              onClick={() => setSelectedDay(day)}
-              className={`whitespace-nowrap rounded-xl px-4 py-2.5 text-xs md:text-sm font-bold transition-all ${
-                selectedDay === day
-                  ? "bg-[#F4A640] text-white shadow-lg"
-                  : "bg-gray-50 text-[#667085] border border-gray-200 hover:border-[#F4A640] hover:text-[#F4A640]"
-              }`}
-            >
-              {day}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Categories - Sticky on Mobile */}
-      <div className="sticky top-20 z-40 -mx-4 bg-[#F9FAFB]/95 px-4 py-2 backdrop-blur-md md:static md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar md:justify-center">
-           {categories.map(cat => (
-             <button
-               key={cat}
-               onClick={() => setSelectedCategory(cat)}
-               className={`whitespace-nowrap rounded-full px-5 py-2.5 text-xs md:text-sm font-bold transition-all ${
-                 selectedCategory === cat
-                 ? "bg-[#101828] text-white"
-                 : "bg-white text-[#667085] border border-gray-300 hover:border-[#F4A640] hover:text-[#F4A640]"
-               }`}
-             >
-               {categoryLabels[cat] || cat}
-             </button>
-           ))}
-        </div>
-      </div>
+      )}
 
       {loading ? (
         <div className="flex h-96 items-center justify-center">
@@ -289,7 +382,7 @@ function MenuContent() {
                       <div className="max-sm:p-0 sm:p-1.5 rounded-lg bg-gray-50 text-[#F4A640]">
                         <CalendarDays size={16} />
                       </div>
-                      {item.jour || "Tout jou"}
+                      {(item.jour && dayLabels[item.jour]) || item.jour || "Tout jou"}
                     </span>
                   </div>
                   <button 

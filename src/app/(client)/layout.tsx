@@ -63,7 +63,18 @@ function ClientLayoutContent({ children }: { children: React.ReactNode }) {
     };
   }, [user, viewingCard]);
 
-  const isProtected = pathname === "/panier" || pathname === "/suivi" || pathname === "/historique";
+  // Mode démo local (/historique?demo=1) : uniquement en développement
+  const [demoMode, setDemoMode] = useState(false);
+  useEffect(() => {
+    setDemoMode(
+      process.env.NODE_ENV === "development" &&
+        new URLSearchParams(window.location.search).has("demo"),
+    );
+  }, [pathname]);
+
+  const isProtected =
+    pathname === "/panier" ||
+    ((pathname === "/suivi" || pathname === "/historique") && !demoMode);
   const protectedMessage =
     pathname === "/suivi" || pathname === "/historique"
       ? "Ou dwe konekte pou swiv komand ou yo."

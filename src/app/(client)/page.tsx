@@ -68,10 +68,31 @@ featuredDishes.push(
   },
 );
 
+// Position des 3 cartes de plats dans l'éventail du hero (devant, gauche, droite)
+const heroCardPos = [
+  "left-1/2 top-[6%] z-30 -translate-x-1/2 -rotate-3",
+  "left-[1%] top-[20%] z-10 -rotate-12 sm:left-[5%]",
+  "right-[1%] top-[16%] z-20 rotate-[9deg] sm:right-[5%]",
+];
+
+const FR_DAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+
 export default function ClientHomePage() {
   const { addToCart } = useCart();
   const { user } = useAuth();
   const [homeDishes, setHomeDishes] = useState<MenuItem[]>([]);
+  const [today, setToday] = useState("");
+
+  // Jour actuel calculé côté navigateur (pour l'étiquette « Jodi a »)
+  useEffect(() => {
+    setToday(FR_DAYS[new Date().getDay()]);
+  }, []);
+
+  // Plats du hero : plat du jour d'abord, puis ceux qui ont une photo
+  const heroDishes = [...homeDishes]
+    .filter((d) => d.image_url)
+    .sort((a, b) => Number(b.jour === today) - Number(a.jour === today))
+    .slice(0, 3);
 
   // Structured data pour le SEO
   const restaurantSchema = {
@@ -206,34 +227,73 @@ export default function ClientHomePage() {
       {/* Structured Data pour SEO */}
       <RestaurantStructuredData data={restaurantSchema} />
       <BreadcrumbStructuredData items={breadcrumbItems} />
-      <section className="relative overflow-hidden rounded-3xl bg-[#101828] px-4 py-6 text-white shadow-2xl sm:p-8 md:px-12 md:py-16">
-        <div className="absolute right-0 top-0 h-full w-full opacity-20">
-          <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1200')] bg-cover bg-center" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#101828] via-[#101828]/80 to-transparent" />
-        </div>
+      {/* Dégradé ouvert : orange chaud en haut, fondu dans le fond de la page en bas */}
+      <section className="overflow-hidden rounded-t-[2rem] bg-gradient-to-b from-[#FFE3C2] via-[#FFF4E6] to-[#F9FAFB]">
+        <div className="grid items-center gap-8 px-5 pt-8 sm:px-8 md:grid-cols-[1.05fr_1fr] md:gap-4 md:px-12 md:pt-12">
+          {/* Texte */}
+          <div className="space-y-6 md:pb-12">
 
-        <div className="relative z-10 max-w-2xl space-y-5 sm:space-y-8">
-          <h1 className="text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl md:text-6xl">
-            Nanm kizin <span className="text-[#F4A640]">Kreyòl</span> la.
-          </h1>
-          <p className="text-base sm:text-lg font-light leading-relaxed text-gray-300">
-            Dekouvri plat espesyal nou yo, prepare ak pasyon epi ak engredyan lakay.
-            Nou pote bon gou rive jwenn ou rapid.
-          </p>
-          <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:max-w-lg sm:grid-cols-2 sm:gap-5">
-            <Link
-              href="/menu"
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-center font-bold text-white shadow-sm transition active:scale-95 sm:min-h-16 sm:gap-3 border-transparent bg-[#F4A640] hover:bg-[#db8923]"
-            >
-              Kòmande kounye a
-              <ArrowRight size={22} />
-            </Link>
-            <Link
-              href="/suivi"
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-center font-bold text-white shadow-sm transition active:scale-95 sm:min-h-16 sm:gap-3 border-[#495365] bg-[#293448] hover:bg-[#354258]"
-            >
-              Swiv komand mwen
-            </Link>
+            <h1 className="text-[2.4rem] font-black leading-[1.02] tracking-tight text-[#101828] sm:text-5xl lg:text-6xl">
+              Bon manje lakay,
+              <br />
+              <span className="relative inline-block">
+                rive cho
+                <svg
+                  aria-hidden
+                  viewBox="0 0 200 12"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-1 left-0 h-3 w-full text-[#F4A640]"
+                >
+                  <path d="M2 8c40-6 80-7 196-3" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+                </svg>
+              </span>{" "}
+              devan <span className="whitespace-nowrap">pòt ou.</span>
+            </h1>
+
+            <p className="max-w-md text-base font-medium leading-relaxed text-[#475467] sm:text-lg">
+              Dekouvri plat espesyal nou yo, prepare ak pasyon epi ak engredyan lakay. Nou pote bon gou rive jwenn ou rapid.
+            </p>
+          </div>
+
+          {/* Plats en éventail */}
+          <div className="relative h-[290px] sm:h-[360px] md:h-[400px]">
+            <div aria-hidden className="absolute inset-x-[6%] bottom-0 top-[14%] rounded-t-[2.5rem] bg-gradient-to-b from-[#F4A640] via-[#F4A640]/70 to-[#F4A640]/0" />
+            {heroDishes.length === 0
+              ? [0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className={`absolute w-36 animate-pulse rounded-2xl bg-white/80 p-2 shadow-lg sm:w-48 ${heroCardPos[i]}`}
+                  >
+                    <div className="aspect-square rounded-xl bg-[#F3E2C7]" />
+                    <div className="mt-2 h-4 w-3/4 rounded bg-[#F3E2C7]" />
+                  </div>
+                ))
+              : heroDishes.map((dish, i) => (
+                  <Link
+                    key={dish.id}
+                    href="/menu"
+                    className={`absolute w-36 rounded-2xl bg-white p-2 shadow-[0_18px_40px_-12px_rgba(120,60,0,0.35)] transition duration-300 hover:z-40 hover:rotate-0 hover:scale-105 sm:w-48 ${heroCardPos[i]}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={dish.image_url || "/images/categories/fast-food.png"}
+                      alt={dish.nom}
+                      className="aspect-square w-full rounded-xl bg-[#FFF8EE] object-cover"
+                      loading={i === 0 ? "eager" : "lazy"}
+                    />
+                    <div className="px-1 pb-1 pt-2">
+                      {dish.jour === today && (
+                        <span className="mb-1 inline-block rounded-md bg-[#101828] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
+                          Jodi a
+                        </span>
+                      )}
+                      <p className="truncate text-sm font-bold text-[#101828]">{dish.nom}</p>
+                      <p className="text-sm font-black text-[#C46A0E]">
+                        {new Intl.NumberFormat("fr-FR").format(dish.prix)} HTG
+                      </p>
+                    </div>
+                  </Link>
+                ))}
           </div>
         </div>
       </section>
